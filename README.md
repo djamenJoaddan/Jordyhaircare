@@ -48,7 +48,11 @@ cd backend
 npm install
 copy .env.example .env      (Mac/Linux : cp)
 ```
-Éditez `.env` : `MONGODB_URI`, `MONGODB_DB_NAME` (nom de la base, facultatif : sinon celui de l'URI), `JWT_SECRET` (32+ caractères aléatoires), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ caractères).
+Éditez `.env` : `MONGODB_URI`, `MONGODB_DB_NAME` (nom de la base, facultatif : sinon celui de l'URI), `JWT_SECRET` (32+ caractères aléatoires ;
+le serveur refuse de démarrer en production avec la valeur d'exemple), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ caractères, trois types parmi
+minuscules, majuscules, chiffres, symboles, sans mot courant : le seed refuse un mot de passe faible).
+Changer le mot de passe d'un compte admin existant : modifiez `ADMIN_PASSWORD`, puis `npm run seed -- --reset-admin-password`.
+Si la connexion à Atlas échoue avec `querySrv ECONNREFUSED`, ajoutez `DNS_SERVERS=1.1.1.1,8.8.8.8`.
 ```
 npm run seed       # produits, zones de livraison, code promo, compte admin
 npm run seed -- --reset-products   # seulement si une ancienne version du catalogue est déjà en base
