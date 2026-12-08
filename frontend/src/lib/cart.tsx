@@ -11,6 +11,7 @@ import {
 import type { Product, Variant } from '../data/products'
 import { useProductCatalog } from './productCatalog'
 import { DISCOUNT_CODES } from '../data/site'
+import { API_URL, api } from './api'
 
 export interface CartLine {
   productId: string
@@ -21,13 +22,14 @@ export interface CartLine {
 interface State {
   lines: CartLine[]
   code: string | null
+  percent: number // remise du code, vérifiée à l'application (le serveur recalcule de toute façon à la commande)
 }
 
 type Action =
   | { type: 'add'; line: CartLine }
   | { type: 'set'; productId: string; variantId: string; qty: number }
   | { type: 'remove'; productId: string; variantId: string }
-  | { type: 'code'; code: string | null }
+  | { type: 'code'; code: string | null; percent: number }
   | { type: 'clear' }
 
 const KEY = 'jordy-cart-v1'
@@ -103,10 +105,10 @@ function reducer(s: State, a: Action, catalog: Product[]): State {
       }
 
     case 'code':
-      return { ...s, code: a.code }
+      return { ...s, code: a.code, percent: a.percent }
 
     case 'clear':
-      return { lines: [], code: null }
+      return { lines: [], code: null, percent: 0 }
   }
 }
 
@@ -122,9 +124,10 @@ function load(): State {
         l.qty > 0,
     )
 
-    return { lines, code: raw?.code ?? null }
+    const percent = Number.isFinite(raw?.percent) ? Math.min(100, Math.max(0, raw.percent)) : 0
+    return { lines, code: raw?.code && percent ? raw.code : null, percent: raw?.code ? percent : 0 }
   } catch {
-    return { lines: [], code: null }
+    return { lines: [], code: null, percent: 0 }
   }
 }
 
@@ -138,7 +141,7 @@ interface Ctx {
   add: (product: Product, variant: Variant, qty?: number) => void
   setQty: (l: CartLine, qty: number) => void
   remove: (l: CartLine) => void
-  applyCode: (code: string) => boolean
+  applyCode: (code: string) => Promise<boolean>
   clear: () => void
   drawerOpen: boolean
   setDrawerOpen: (o: boolean) => void
@@ -174,8 +177,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       0,
     )
 
-    const percent =
-      DISCOUNT_CODES.find((c) => c.code === state.code)?.percent ?? 0
+    const percent = state.code ? state.percent : 0
 
     return {
       lines,
@@ -210,17 +212,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
           variantId: l.variantId,
         }),
 
-      applyCode: (code) => {
+      applyCode: async (code) => {
         const normalized = code.trim().toUpperCase()
-        const valid = DISCOUNT_CODES.some(
-          (c) => c.code === normalized,
-        )
-
-        if (valid) {
-          dispatch({ type: 'code', code: normalized })
+        if (!normalized) return false
+        let percent = 0
+        if (API_URL) {
+          // Codes gérés dans l'admin : vérifiés par le serveur.
+          percent = await api<{ percent: number }>(`/discounts/${encodeURIComponent(normalized)}`).then((r) => r.percent, () => 0)
+        } else {
+          percent = DISCOUNT_CODES.find((c) => c.code === normalized)?.percent ?? 0
         }
-
-        return valid
+        if (percent) dispatch({ type: 'code', code: normalized, percent })
+        return percent > 0
       },
 
       clear: () => dispatch({ type: 'clear' }),

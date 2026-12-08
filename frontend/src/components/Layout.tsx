@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Languages, Menu, ShoppingBag, X } from 'lucide-react'
-import { SITE, whatsappLink } from '../data/site'
+import { useSettings } from '../lib/settings'
 import { useCart } from '../lib/cart'
 import { useLang } from '../lib/i18n'
 import CartDrawer from './CartDrawer'
@@ -13,6 +13,8 @@ export default function Layout() {
   const { count, setDrawerOpen } = useCart()
   const { lang, setLang, t, loc } = useLang()
   const { pathname } = useLocation()
+  const { settings: S, whatsappLink } = useSettings()
+  const C = S.contact
   // Ferme le menu mobile à chaque changement de page (ajusté pendant le rendu, sans effet).
   const [prevPath, setPrevPath] = useState(pathname)
   if (pathname !== prevPath) { setPrevPath(pathname); setOpen(false) }
@@ -29,7 +31,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[60] focus:rounded focus:bg-white focus:p-2">{t('Aller au contenu', 'Skip to content')}</a>
-      <p className="bg-forest px-4 py-2 text-center text-xs text-cream">{loc(SITE.announcement)}</p>
+      {loc(S.shop.announcement) && <p className="bg-forest px-4 py-2 text-center text-xs text-cream">{loc(S.shop.announcement)}</p>}
       <header className="sticky top-0 z-40 border-b border-bark/10 bg-cream/95 backdrop-blur">
         <div className="container-x flex h-16 items-center justify-between">
           <button type="button" className="p-2 md:hidden" aria-label={t('Ouvrir le menu', 'Open menu')} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
@@ -62,7 +64,7 @@ export default function Layout() {
         <div className="container-x grid gap-10 py-14 md:grid-cols-4">
           <div className="md:col-span-2">
             <img src="/logo-sm.webp" alt="JORDY Haircare" width={72} height={72} className="rounded-full" loading="lazy" />
-            <p className="mt-4 max-w-sm font-serif text-xl italic">{loc(SITE.tagline)}</p>
+            <p className="mt-4 max-w-sm font-serif text-xl italic">{loc(S.shop.tagline)}</p>
           </div>
           <div>
             <h2 className="mb-3 text-lg text-gold-light">{t('Boutique', 'Shop')}</h2>
@@ -77,15 +79,16 @@ export default function Layout() {
             <h2 className="mb-3 text-lg text-gold-light">{t('Nous joindre', 'Get in touch')}</h2>
             <ul className="space-y-2 text-sm">
               {wa && <li><a href={wa} className="hover:underline" target="_blank" rel="noreferrer">WhatsApp</a></li>}
-              {SITE.email && <li><a href={`mailto:${SITE.email}`} className="hover:underline">{SITE.email}</a></li>}
-              {SITE.instagram && <li><a href={SITE.instagram} className="hover:underline" target="_blank" rel="noreferrer">Instagram</a></li>}
-              {SITE.facebook && <li><a href={SITE.facebook} className="hover:underline" target="_blank" rel="noreferrer">Facebook</a></li>}
+              {C.email && <li><a href={`mailto:${C.email}`} className="hover:underline">{C.email}</a></li>}
+              {C.instagram && <li><a href={C.instagram} className="hover:underline" target="_blank" rel="noreferrer">Instagram</a></li>}
+              {C.facebook && <li><a href={C.facebook} className="hover:underline" target="_blank" rel="noreferrer">Facebook</a></li>}
+              {C.tiktok && <li><a href={C.tiktok} className="hover:underline" target="_blank" rel="noreferrer">TikTok</a></li>}
               <li><Link to="/contact" className="hover:underline">{t('Formulaire de contact', 'Contact form')}</Link></li>
             </ul>
           </div>
         </div>
         <div className="border-t border-cream/15 py-5 text-center text-xs">
-          © {YEAR} JORDY Haircare ·{' '}
+          © {YEAR} {S.shop.name} ·{' '}
           <Link to="/confidentialite" className="hover:underline">{t('Confidentialité', 'Privacy')}</Link> ·{' '}
           <Link to="/conditions" className="hover:underline">{t('Conditions générales', 'Terms')}</Link> ·{' '}
           <Link to="/retours" className="hover:underline">{t('Retours', 'Returns')}</Link>

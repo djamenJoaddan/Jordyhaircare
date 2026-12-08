@@ -44,7 +44,7 @@ export default function Cart() {
         </ul>
         <aside className="h-fit space-y-4 rounded-2xl bg-sand p-6">
           <h2 className="text-2xl">{t('Récapitulatif', 'Summary')}</h2>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const ok = c.applyCode(code); setMsg({ ok, text: ok ? t('Code appliqué.', 'Code applied.') : t('Ce code n’est pas valide.', 'This code is not valid.') }); if (ok) setCode('') }}>
+          <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); const ok = await c.applyCode(code); setMsg({ ok, text: ok ? t('Code appliqué.', 'Code applied.') : t('Ce code n’est pas valide.', 'This code is not valid.') }); if (ok) setCode('') }}>
             <label htmlFor="code" className="sr-only">{t('Code promo', 'Promo code')}</label>
             <input id="code" className="field" placeholder={t('Code promo', 'Promo code')} value={code} onChange={(e) => setCode(e.target.value)} />
             <button className="btn-outline" type="submit">{t('Appliquer', 'Apply')}</button>

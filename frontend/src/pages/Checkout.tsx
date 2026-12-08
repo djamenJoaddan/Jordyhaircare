@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useCart } from '../lib/cart'
 import { fcfa } from '../lib/format'
-import { DELIVERY, SITE, whatsappLink } from '../data/site'
+import { useSettings } from '../lib/settings'
 import { useSeo } from '../lib/seo'
 import { useLang } from '../lib/i18n'
 import { API_URL, api } from '../lib/api'
@@ -41,12 +41,13 @@ export default function Checkout() {
   const { t, loc, lang } = useLang()
   useSeo(t('Commande · JORDY Haircare', 'Checkout · JORDY Haircare'), t('Finalisez votre commande JORDY Haircare.', 'Complete your JORDY Haircare order.'))
   const c = useCart()
+  const { settings, zones, whatsappLink } = useSettings()
   const [link, setLink] = useState<string | null>(null)
   const [placed, setPlaced] = useState<{ number: string; total: number; paymentMethod: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [apiError, setApiError] = useState('')
   const schema = useMemo(() => makeSchema(t), [t])
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<Form>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<Form>({
     resolver: zodResolver(schema), defaultValues: { method: 'delivery', city: 'Douala', payment: 'cod', ...readDraft() },
   })
   useEffect(() => {
@@ -55,7 +56,16 @@ export default function Checkout() {
   }, [watch])
   const method = watch('method'); const city = watch('city'); const payment = watch('payment')
   const PAY = lang === 'fr' ? PAY_FR : PAY_EN
-  const fee = method === 'pickup' ? DELIVERY.pickup.fee : DELIVERY.zones.find((z) => z.city === city)?.fee ?? 0
+  // Options réglées dans l'admin : moyens de paiement actifs, retrait, villes livrées.
+  const payKeys = useMemo(() => (['cod', 'mtn', 'orange'] as const).filter((k) => settings.payments[k].enabled), [settings.payments])
+  const pickupOn = settings.pickup.enabled
+  useEffect(() => {
+    if (zones.length && !zones.some((z) => z.city === city)) setValue('city', zones[0].city)
+    if (payKeys.length && !payKeys.includes(payment)) setValue('payment', payKeys[0])
+    if (!pickupOn && method === 'pickup') setValue('method', 'delivery')
+  }, [zones, city, payKeys, payment, pickupOn, method, setValue])
+  const fee = method === 'pickup' ? 0 : zones.find((z) => z.city === city)?.fee ?? 0
+  const momo = payment === 'mtn' || payment === 'orange' ? settings.payments[payment] : null
   const total = c.subtotal - c.discount + fee
 
   if (placed) return (
@@ -123,7 +133,7 @@ export default function Checkout() {
   return (
     <div className="container-x py-12">
       <h1 className="text-5xl">{t('Finaliser ma commande', 'Complete my order')}</h1>
-      {!API_URL && !SITE.whatsapp && <p role="note" className="mt-3 rounded-xl bg-gold-light/60 px-4 py-2 text-sm">{t('Configuration requise : VITE_WHATSAPP_NUMBER.', 'Configuration required: VITE_WHATSAPP_NUMBER.')}</p>}
+      {!API_URL && !settings.contact.whatsapp && <p role="note" className="mt-3 rounded-xl bg-gold-light/60 px-4 py-2 text-sm">{t('Configuration requise : VITE_WHATSAPP_NUMBER.', 'Configuration required: VITE_WHATSAPP_NUMBER.')}</p>}
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 grid gap-10 lg:grid-cols-[1fr_380px]">
         <div className="space-y-8">
           <fieldset className="space-y-4"><legend className="mb-2 text-2xl text-forest">{t('Vos coordonnées', 'Your details')}</legend>
@@ -133,19 +143,21 @@ export default function Checkout() {
           </fieldset>
           <fieldset className="space-y-4"><legend className="mb-2 text-2xl text-forest">{t('Livraison', 'Delivery')}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              {([['delivery', t('Livraison', 'Delivery')], ['pickup', loc(DELIVERY.pickup.label)]] as const).map(([v, l]) => (
+              {([['delivery', t('Livraison', 'Delivery')], ...(pickupOn ? [['pickup', loc(settings.pickup.label) || t('Retrait', 'Pickup')]] : [])] as [Form['method'], string][]).map(([v, l]) => (
                 <label key={v} className="flex cursor-pointer items-center gap-3 rounded-xl border border-bark/25 bg-white p-4 text-sm has-[:checked]:border-forest has-[:checked]:bg-forest-50"><input type="radio" value={v} className="accent-forest" {...register('method')} />{l}</label>))}
             </div>
             <div><label className="label" htmlFor="city">{t('Ville', 'City')}</label>
-              <select id="city" className="field" {...register('city')}>{DELIVERY.zones.map((z) => <option key={z.city} value={z.city}>{loc(z.label)}</option>)}</select></div>
+              <select id="city" className="field" {...register('city')}>{zones.map((z) => <option key={z.city} value={z.city}>{z.city}{method === 'delivery' ? ` · ${fcfa(z.fee)}` : ''}</option>)}</select></div>
+            {method === 'pickup' && loc(settings.pickup.details) && <p className="whitespace-pre-line rounded-xl bg-white p-4 text-sm">{loc(settings.pickup.details)}</p>}
             {method === 'delivery' && <>
               <div><label className="label" htmlFor="quarter">{t('Quartier', 'Neighborhood')}</label><input id="quarter" className="field" aria-invalid={!!errors.quarter} {...register('quarter')} /><Err k="quarter" /></div>
               <div><label className="label" htmlFor="address">{t('Adresse et point de repère', 'Address and landmark')}</label><textarea id="address" rows={2} className="field" aria-invalid={!!errors.address} {...register('address')} /><Err k="address" /></div></>}
             <div><label className="label" htmlFor="notes">{t('Note pour la livraison (facultatif)', 'Delivery note (optional)')}</label><input id="notes" className="field" {...register('notes')} /></div>
           </fieldset>
           <fieldset className="space-y-3"><legend className="mb-2 text-2xl text-forest">{t('Paiement', 'Payment')}</legend>
-            {(Object.keys(PAY) as (keyof typeof PAY)[]).map((k) => (
+            {payKeys.map((k) => (
               <label key={k} className="flex cursor-pointer items-center gap-3 rounded-xl border border-bark/25 bg-white p-4 text-sm has-[:checked]:border-forest has-[:checked]:bg-forest-50"><input type="radio" value={k} className="accent-forest" {...register('payment')} />{PAY[k]}</label>))}
+            {momo?.number && <p className="rounded-xl bg-white p-4 text-sm">{t('Numéro', 'Number')} {PAY[payment]} : <strong>{momo.number}</strong>{momo.name ? ` (${momo.name})` : ''}</p>}
             {payment !== 'cod' && <p className="text-xs leading-5 text-bark/80">{t('Les instructions de paiement Mobile Money vous seront envoyées par WhatsApp après confirmation de la commande. Ne communiquez jamais votre code PIN.', 'Mobile Money payment instructions will be sent to you on WhatsApp after your order is confirmed. Never share your PIN.')}</p>}
           </fieldset>
         </div>

@@ -14,22 +14,31 @@ le référencement Google distinct FR/EN n'est donc pas géré. Le message de co
 Hair Cream 3 000 FCFA. Stocks provisoires : 20 par format.
 
 **Phase 2 (backend)**
-- Testé automatiquement (15 tests) : calcul des totaux, validation des commandes, protection des routes admin, en-têtes de sécurité.
-- Testé avec une API simulée : le checkout envoie la commande, affiche le numéro, gère l'erreur de stock, vide le panier.
-- **NON testé contre une vraie base MongoDB** (indisponible dans mon environnement) : création de commande, réservation de stock,
-  connexion admin, seed. Faites le test de bout en bout ci-dessous avant toute mise en ligne.
+- Tests automatiques (`npm test` dans `backend/`) : totaux, validation des commandes et du téléphone, réglages, photos,
+  annulation automatique, alerte de commande, protection des routes admin, en-têtes de sécurité.
+- Testé de bout en bout contre une vraie base MongoDB locale : commande, réservation et restitution du stock, codes promo
+  (limite d'utilisations, expiration), réglages, création/modification/suppression de produit, photos, annulation automatique.
+- **Pas encore testé avec MongoDB Atlas** (la base de production) : faites le test de bout en bout ci-dessous avant la mise en ligne.
 
-**Tableau de bord admin (testé avec une API simulée, pas avec une vraie base)** : adresse `/admin`. Connexion, statistiques, commandes
-(recherche, filtre, changement de statut de commande et de paiement, impression de la facture), prix et stock par format, prix promo,
-publication, mise en avant, frais de livraison, codes promo, messages et abonnés. La session est gardée dans l'onglet du navigateur
-(`sessionStorage`) et expire après 8 h. Les textes et photos des produits ne se modifient pas encore depuis l'admin.
+**Administration (`/admin`)** : tout se règle sans toucher au code.
+- Commandes : recherche, filtre, statut de commande et de paiement, impression ; pastille du nombre de commandes en attente.
+- Produits : création, modification de tous les textes (FR/EN), formats, prix, stock, prix promo, catégorie, publication,
+  mise en avant, photos (réduites dans le navigateur puis stockées dans MongoDB), suppression.
+- Réglages : nom, slogan, bandeau, WhatsApp, e-mail, Instagram, Facebook, TikTok ; villes livrées et frais ; retrait (adresse, horaires) ;
+  moyens de paiement actifs et numéros Mobile Money ; codes promo ; textes de l'accueil, « Notre histoire », FAQ ; 4 pages légales ;
+  e-mail d'alerte de nouvelle commande ; délai d'annulation automatique des commandes en attente (48 h par défaut, stock restitué).
+- La session est gardée dans l'onglet (`sessionStorage`) et expire après 8 h.
 
-**Pas encore fait** : paiement en ligne automatisé (CinetPay/Flutterwave),
-comptes clients, envoi d'e-mails, avis clients, sitemap, images sur Cloudinary, catalogue du site lu depuis l'API
-(le site affiche encore `frontend/src/data/products.ts` ; le serveur, lui, recalcule toujours les prix depuis la base).
+**Alerte e-mail de nouvelle commande** : renseignez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (et `SMTP_FROM`) dans `backend/.env`,
+puis l'adresse destinataire dans Réglages > Commandes et alertes. Sans ces réglages, aucune alerte n'est envoyée (la commande est enregistrée).
 
-**Provisoire** : stocks (20 par produit), frais de livraison, code `BIENVENUE10`, textes produits et légaux.
-Gardez `frontend/src/data/products.ts` et `backend/src/seed.ts` identiques tant que le catalogue n'est pas lu depuis l'API.
+**Sans serveur (`VITE_API_URL` vide)** : le site fonctionne en mode WhatsApp avec les valeurs de `frontend/src/data/site.ts`
+et `frontend/src/data/products.ts` ; l'admin n'est alors pas disponible.
+
+**Pas encore fait** : paiement en ligne automatisé (CinetPay/Flutterwave), comptes clients, avis clients, sauvegardes automatiques de la base.
+Le sitemap est généré au build à partir de `frontend/src/data/products.ts` : un produit créé dans l'admin n'y figure pas.
+
+**Provisoire** : stocks (20 par produit), frais de livraison, code `BIENVENUE10`, textes produits et légaux (à remplir dans l'admin).
 
 ## Lancer en local
 1. Base de données : créez un cluster gratuit sur MongoDB Atlas (ou installez MongoDB), récupérez l'URI de connexion.
@@ -39,7 +48,7 @@ cd backend
 npm install
 copy .env.example .env      (Mac/Linux : cp)
 ```
-Éditez `.env` : `MONGODB_URI`, `JWT_SECRET` (32+ caractères aléatoires), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ caractères).
+Éditez `.env` : `MONGODB_URI`, `MONGODB_DB_NAME` (nom de la base, facultatif : sinon celui de l'URI), `JWT_SECRET` (32+ caractères aléatoires), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ caractères).
 ```
 npm run seed       # produits, zones de livraison, code promo, compte admin
 npm run seed -- --reset-products   # seulement si une ancienne version du catalogue est déjà en base
@@ -55,10 +64,11 @@ npm test
 4. `PATCH /api/admin/orders/<numéro>` avec `{ "status": "cancelled" }` : le stock est restitué.
 
 ## API
-Publique : `GET /api/products`, `/api/products/:slug`, `/api/delivery-zones` · `POST /api/orders` · `GET /api/orders/track?number=&phone=`
-· `POST /api/contact` · `POST /api/newsletter`.
-Admin (jeton requis) : `POST /api/admin/auth/login` · `GET /api/admin/stats|orders|products|messages|subscribers|discounts|delivery-zones`
-· `PATCH /api/admin/orders/:numéro` · `PATCH /api/admin/products/:id` · `PUT /api/admin/delivery-zones|discounts`.
+Publique : `GET /api/products`, `/api/products/:slug`, `/api/delivery-zones`, `/api/settings`, `/api/discounts/:code`, `/api/images/:id`
+· `POST /api/orders` · `GET /api/orders/track?number=&phone=` · `POST /api/contact` · `POST /api/newsletter`.
+Admin (jeton requis) : `POST /api/admin/auth/login` · `GET /api/admin/stats|orders|products|messages|subscribers|discounts|delivery-zones|settings`
+· `PATCH /api/admin/orders/:numéro` · `POST /api/admin/products` · `PATCH|DELETE /api/admin/products/:id` · `POST /api/admin/products/:id/images`
+· `PUT /api/admin/settings|delivery-zones|discounts` · `DELETE /api/admin/delivery-zones/:ville|discounts/:code`.
 
 Règles : les prix sont toujours recalculés côté serveur ; le stock est décrémenté de façon atomique et restitué en cas d'annulation ;
 le chiffre d'affaires ne compte que les commandes au paiement `paid` et non annulées (à marquer à la main pour l'instant).

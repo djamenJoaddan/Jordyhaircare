@@ -7,7 +7,7 @@ const en = () => { try { return localStorage.getItem('jordy-lang') === 'en' } ca
 
 export class AuthError extends Error {}
 
-export async function adminApi<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown): Promise<T> {
+export async function adminApi<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const token = getToken()
   let res: Response
   try {
@@ -18,6 +18,8 @@ export async function adminApi<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path
   } catch { throw new Error(en() ? 'Cannot reach the server.' : 'Impossible de joindre le serveur.') }
   const data = await res.json().catch(() => null)
   if (res.status === 401 && path !== '/admin/auth/login') { setToken(null); throw new AuthError(data?.error ?? 'Session expired') }
-  if (!res.ok) throw new Error(data?.error ?? (en() ? 'Something went wrong.' : 'Une erreur est survenue.'))
+  // Données refusées : on précise quel champ pose problème.
+  const details = Array.isArray(data?.details) ? data.details.map((d: { path: string; message: string }) => `${d.path || '?'} : ${d.message}`).join(' · ') : ''
+  if (!res.ok) throw new Error((data?.error ?? (en() ? 'Something went wrong.' : 'Une erreur est survenue.')) + (details ? ` (${details})` : ''))
   return data as T
 }

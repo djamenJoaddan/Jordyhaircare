@@ -7,7 +7,7 @@ import ProductCard from '../components/ProductCard'
 import QuickView from '../components/QuickView'
 
 export default function Shop() {
-  const { t } = useLang()
+  const { t, loc } = useLang()
   useSeo(t('Boutique · JORDY Haircare', 'Shop · JORDY Haircare'), t('Huile, thé et crème capillaires JORDY Haircare. Prix en FCFA, livraison à Douala.', 'JORDY Haircare hair oil, hair tea and hair cream. Prices in FCFA, delivery in Douala.'))
   const { products: all } = useProductCatalog()
   const [cat, setCat] = useState('all')
@@ -16,6 +16,8 @@ export default function Shop() {
   const [quick, setQuick] = useState<Product | null>(null)
   const max = Math.max(...all.map((p) => p.salePrice ?? Math.max(...p.variants.map((v) => v.price))))
   const [maxPrice, setMaxPrice] = useState(max)
+  // Catégories présentes dans le catalogue (de nouvelles peuvent être créées dans l'admin).
+  const cats = useMemo(() => [...new Map(all.map((p) => [p.category, p.categoryLabel])).entries()], [all])
 
   const list = useMemo(() => {
     const price = (p: Product) => p.salePrice ?? minPrice(p)
@@ -34,7 +36,7 @@ export default function Shop() {
       <div className="mt-8 flex flex-wrap items-end gap-4 rounded-2xl bg-sand p-4">
         <div><label className="label" htmlFor="cat">{t('Type de soin', 'Treatment type')}</label>
           <select id="cat" className="field" value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="all">{t('Tous', 'All')}</option><option value="huile">{t('Huile', 'Oil')}</option><option value="the">{t('Thé capillaire', 'Hair tea')}</option><option value="creme">{t('Crème', 'Cream')}</option>
+            <option value="all">{t('Tous', 'All')}</option>{cats.map(([k, l]) => <option key={k} value={k}>{loc(l) || k}</option>)}
           </select></div>
         <div><label className="label" htmlFor="price">{t('Prix maximum', 'Maximum price')} : {maxPrice.toLocaleString('fr-FR')} FCFA</label>
           <input id="price" type="range" min={0} max={max} step={500} value={maxPrice} onChange={(e) => setMaxPrice(Number(e.target.value))} className="w-48 accent-forest" /></div>

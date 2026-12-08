@@ -1,8 +1,9 @@
 // Données de départ. Les prix et stocks sont PROVISOIRES : modifiez-les via l'API admin.
 import bcrypt from 'bcryptjs'
 import mongoose from 'mongoose'
-import { config } from './config'
-import { DeliveryZone, Discount, Product, User } from './models'
+import { config, mongoOptions } from './config'
+import { DeliveryZone, Discount, Product, Setting, User } from './models'
+import { DEFAULT_SETTINGS } from './lib/settings'
 
 const tbc = (fr: string, en: string) => ({ fr: `${fr} À confirmer par la marque.`, en: `${en} To be confirmed by the brand.` })
 const TBC = tbc('', '')
@@ -30,13 +31,15 @@ const products = [
 ]
 
 async function main() {
-  await mongoose.connect(config.MONGODB_URI)
+  await mongoose.connect(config.MONGODB_URI, mongoOptions)
   // Par défaut, ne réécrase pas vos modifications. Avec --reset-products, remplace le catalogue par les valeurs ci-dessus
   // (à utiliser une fois si une ancienne version du catalogue est déjà en base).
   const reset = process.argv.includes('--reset-products')
   if (reset) await Product.deleteMany({ id: { $in: products.map((p) => p.id) } })
   for (const p of products) await Product.updateOne({ id: p.id }, { $setOnInsert: p }, { upsert: true })
   for (const z of [{ city: 'Douala', fee: 1000 }, { city: 'Autre ville du Cameroun', fee: 2500 }]) await DeliveryZone.updateOne({ city: z.city }, { $setOnInsert: z }, { upsert: true })
+  // Réglages de départ, sans écraser ceux déjà modifiés dans l'admin.
+  await Setting.updateOne({ key: 'site' }, { $setOnInsert: { key: 'site', data: DEFAULT_SETTINGS } }, { upsert: true })
   await Discount.updateOne({ code: 'BIENVENUE10' }, { $setOnInsert: { code: 'BIENVENUE10', percent: 10 } }, { upsert: true })
   if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
     await User.updateOne({ email: config.ADMIN_EMAIL.toLowerCase() }, { $setOnInsert: { email: config.ADMIN_EMAIL.toLowerCase(), passwordHash: await bcrypt.hash(config.ADMIN_PASSWORD, 12), role: 'admin' } }, { upsert: true })
