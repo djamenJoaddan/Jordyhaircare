@@ -1,0 +1,27 @@
+# Configuration du serveur pour Render (Blueprint) : New > Blueprint > ce dépôt.
+# Les valeurs marquées « sync: false » sont demandées par Render à la création : saisissez-les vous-même, elles ne sont jamais dans le dépôt.
+services:
+  - type: web
+    name: jordy-api
+    runtime: node
+    plan: free
+    region: frankfurt # le plus proche du Cameroun parmi les régions Render
+    rootDir: backend
+    # --include=dev : TypeScript sert à construire le serveur (Render installe sinon sans les outils de développement).
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # adresse Atlas avec le mot de passe de l'utilisateur de la base
+      - key: MONGODB_DB_NAME
+        value: jordyhaircare_db
+      - key: JWT_SECRET
+        generateValue: true # secret aléatoire généré par Render
+      - key: CORS_ORIGINS
+        sync: false # adresse du site Cloudflare Pages, ex. https://jordyhaircare.pages.dev
+      # Facultatif, à ajouter plus tard dans Environment si besoin :
+      # SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (alertes e-mail) ; DNS_SERVERS=1.1.1.1,8.8.8.8 (erreur « querySrv »).
