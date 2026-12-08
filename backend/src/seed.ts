@@ -4,6 +4,10 @@ import mongoose from 'mongoose'
 import { config, mongoOptions } from './config'
 import { DeliveryZone, Discount, Product, Setting, User } from './models'
 import { DEFAULT_SETTINGS } from './lib/settings'
+import { weakPasswordReason } from './lib/security'
+
+// « npm run seed -- --reset-admin-password » : remplace le mot de passe d'un compte admin existant par celui de .env.
+const RESET = process.argv.includes('--reset-admin-password')
 
 const tbc = (fr: string, en: string) => ({ fr: `${fr} À confirmer par la marque.`, en: `${en} To be confirmed by the brand.` })
 const TBC = tbc('', '')
@@ -31,6 +35,10 @@ const products = [
 ]
 
 async function main() {
+  if (config.ADMIN_PASSWORD) {
+    const weak = weakPasswordReason(config.ADMIN_PASSWORD, config.ADMIN_EMAIL)
+    if (weak) throw new Error(`ADMIN_PASSWORD trop faible : ${weak}. Choisissez-en un autre dans .env (rien n'a été modifié).`)
+  }
   await mongoose.connect(config.MONGODB_URI, mongoOptions)
   // Par défaut, ne réécrase pas vos modifications. Avec --reset-products, remplace le catalogue par les valeurs ci-dessus
   // (à utiliser une fois si une ancienne version du catalogue est déjà en base).
@@ -42,10 +50,17 @@ async function main() {
   await Setting.updateOne({ key: 'site' }, { $setOnInsert: { key: 'site', data: DEFAULT_SETTINGS } }, { upsert: true })
   await Discount.updateOne({ code: 'BIENVENUE10' }, { $setOnInsert: { code: 'BIENVENUE10', percent: 10 } }, { upsert: true })
   if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
-    await User.updateOne({ email: config.ADMIN_EMAIL.toLowerCase() }, { $setOnInsert: { email: config.ADMIN_EMAIL.toLowerCase(), passwordHash: await bcrypt.hash(config.ADMIN_PASSWORD, 12), role: 'admin' } }, { upsert: true })
-    console.log('Compte admin prêt :', config.ADMIN_EMAIL)
+    const email = config.ADMIN_EMAIL.toLowerCase()
+    const hash = await bcrypt.hash(config.ADMIN_PASSWORD, 12)
+    if (RESET) {
+      const r = await User.updateOne({ email }, { $set: { passwordHash: hash } })
+      console.log(r.matchedCount ? `Mot de passe admin remplacé : ${email}` : `Aucun compte admin ${email} : rien à remplacer.`)
+    } else {
+      const r = await User.updateOne({ email }, { $setOnInsert: { email, passwordHash: hash, role: 'admin' } }, { upsert: true })
+      console.log(r.upsertedCount ? `Compte admin créé : ${email}` : `Compte admin déjà présent : ${email} (mot de passe inchangé ; pour le remplacer : npm run seed -- --reset-admin-password)`)
+    }
   } else console.log('ADMIN_EMAIL / ADMIN_PASSWORD absents : aucun compte admin créé.')
   console.log('Seed terminé.')
   await mongoose.disconnect()
 }
-main().catch((e) => { console.error(e); process.exit(1) })
+main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1) })
