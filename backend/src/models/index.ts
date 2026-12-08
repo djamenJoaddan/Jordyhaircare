@@ -7,7 +7,8 @@ const productSchema = new Schema({
   id: { type: String, required: true, unique: true },
   slug: { type: String, required: true, unique: true },
   name: { type: String, required: true },
-  category: { type: String, enum: ['huile', 'the', 'creme'], required: true },
+  // Catégorie libre (ex. huile, the, creme, shampoing), choisie dans l'admin.
+  category: { type: String, required: true, trim: true, lowercase: true },
   categoryLabel: l, short: l, description: l,
   price: { type: Number, min: 0, required: true },
   salePrice: { type: Number, min: 0 },
@@ -55,5 +56,11 @@ export const DeliveryZone = model('DeliveryZone', zoneSchema)
 export const ContactMessage = model('ContactMessage', new Schema({ name: String, email: String, phone: String, message: String, handled: { type: Boolean, default: false } }, { timestamps: true }))
 export const Subscriber = model('Subscriber', new Schema({ email: { type: String, required: true, unique: true, lowercase: true } }, { timestamps: true }))
 export const User = model('User', new Schema({ email: { type: String, required: true, unique: true, lowercase: true }, passwordHash: { type: String, required: true }, role: { type: String, enum: ['admin', 'customer'], default: 'customer' } }, { timestamps: true }))
+
+// Réglages de la boutique (un seul document, clé « site ») : voir lib/settings.ts.
+export const Setting = model('Setting', new Schema({ key: { type: String, required: true, unique: true }, data: Schema.Types.Mixed }, { timestamps: true }))
+
+// Photos des produits, stockées en base (réduites côté navigateur avant l'envoi).
+export const ProductImage = model('ProductImage', new Schema({ productId: { type: String, index: true }, contentType: { type: String, required: true }, data: { type: Buffer, required: true }, size: Number }, { timestamps: true }))
 
 export type ProductDoc = InferSchemaType<typeof productSchema>

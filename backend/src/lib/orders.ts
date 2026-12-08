@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Discount, DeliveryZone, Order, Product } from '../models'
 import { computeTotals, makeOrderNumber } from './pricing'
+import { getSettings } from './settings'
 
 export class HttpError extends Error { constructor(public status: number, message: string, public messageEn?: string) { super(message) } }
 
@@ -51,6 +52,11 @@ export async function createOrder(input: OrderInput) {
     const unitPrice = p.salePrice != null && p.variants.length === 1 ? p.salePrice : v.price
     return { ...l, name: p.name, variantLabel: v.label?.fr ?? '', unitPrice }
   })
+
+  // Moyens de paiement et retrait : ceux activés dans l'admin uniquement.
+  const settings = await getSettings()
+  if (!settings.payments[input.payment.method].enabled) throw new HttpError(400, 'Ce moyen de paiement n’est pas disponible.', 'This payment method is not available.')
+  if (input.delivery.method === 'pickup' && !settings.pickup.enabled) throw new HttpError(400, 'Le retrait n’est pas disponible.', 'Pickup is not available.')
 
   let fee = 0
   if (input.delivery.method === 'delivery') {

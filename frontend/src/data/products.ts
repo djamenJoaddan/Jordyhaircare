@@ -23,7 +23,7 @@ export interface Product {
   id: string
   slug: string
   name: string
-  category: 'huile' | 'the' | 'creme'
+  category: string // huile, the, creme… (libre : réglée dans l'admin)
   categoryLabel: L
   short: L
   description: L

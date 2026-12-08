@@ -1,12 +1,13 @@
 import type { Product } from '../data/products'
 import { useLang } from '../lib/i18n'
+import { assetUrl } from '../lib/api'
 
 // Image produit. Sans photo fournie : visuel provisoire clairement identifié.
 export default function ProductImage({ product, index = 0, className = '' }: { product: Product; index?: number; className?: string }) {
   const { t } = useLang()
   const src = product.images[index]
-  if (src) return <img src={src} alt={`${product.name}, ${t('vue', 'view')} ${index + 1}`} loading="lazy" className={`h-full w-full object-cover ${className}`} />
-  const tint = { huile: '#E9D8AE', the: '#DCE7E0', creme: '#F0E9DC' }[product.category]
+  if (src) return <img src={assetUrl(src)} alt={`${product.name}, ${t('vue', 'view')} ${index + 1}`} loading="lazy" className={`h-full w-full object-cover ${className}`} />
+  const tint = ({ huile: '#E9D8AE', the: '#DCE7E0', creme: '#F0E9DC' } as Record<string, string>)[product.category] ?? '#EFE6D6'
   const soon = t('Photo à venir', 'Photo coming soon')
   return (
     <svg role="img" aria-label={`${product.name} : ${soon}`} viewBox="0 0 300 360" className={`h-full w-full ${className}`} preserveAspectRatio="xMidYMid slice">

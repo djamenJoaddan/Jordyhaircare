@@ -1,5 +1,8 @@
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
 
+// Photo envoyée depuis l'admin (« /api/images/… ») : servie par le serveur.
+export const assetUrl = (u: string) => (u.startsWith('/api/') ? `${API_URL}${u}` : u)
+
 const currentLang = () => { try { return localStorage.getItem('jordy-lang') === 'en' ? 'en' : 'fr' } catch { return 'fr' } }
 const en = () => currentLang() === 'en'
 
