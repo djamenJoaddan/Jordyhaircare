@@ -24,6 +24,8 @@ export function LangProvider({ children }: { children: ReactNode }) {
   return <LangCtx.Provider value={value}>{children}</LangCtx.Provider>
 }
 
+// Le hook vit avec son contexte : le seul effet est un rechargement complet en développement.
+// oxlint-disable-next-line react/only-export-components
 export function useLang() {
   const c = useContext(LangCtx)
   if (!c) throw new Error('useLang doit être utilisé dans LangProvider')

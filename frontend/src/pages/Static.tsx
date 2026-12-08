@@ -48,7 +48,7 @@ export function Contact() {
   useSeo(t('Contact · JORDY Haircare', 'Contact · JORDY Haircare'), t('Contactez JORDY Haircare par WhatsApp ou e-mail.', 'Contact JORDY Haircare by WhatsApp or email.'))
   const { register, handleSubmit, reset, formState: { errors } } = useForm<C>()
   const [state, setState] = useState<{ ok: boolean; text: string } | null>(null)
-  const mail = (v: C) => { window.location.href = `mailto:${SITE.email}?subject=${encodeURIComponent('Message de ' + v.name)}&body=${encodeURIComponent(v.message + '\n\n' + (v.phone ?? ''))}` }
+  const mail = (v: C) => { window.location.assign(`mailto:${SITE.email}?subject=${encodeURIComponent('Message de ' + v.name)}&body=${encodeURIComponent(v.message + '\n\n' + (v.phone ?? ''))}`) }
   const send = async (v: C) => {
     if (!API_URL) return mail(v)
     setState(null)

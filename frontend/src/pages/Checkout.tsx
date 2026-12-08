@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -31,6 +31,12 @@ type Form = z.infer<ReturnType<typeof makeSchema>>
 const PAY_FR = { cod: 'Paiement à la livraison', mtn: 'MTN Mobile Money', orange: 'Orange Money' }
 const PAY_EN = { cod: 'Cash on delivery', mtn: 'MTN Mobile Money', orange: 'Orange Money' }
 
+// Brouillon du formulaire, gardé si la page est rechargée. sessionStorage : propre à l'onglet,
+// effacé à sa fermeture et dès que la commande est envoyée.
+const DRAFT_KEY = 'jordy-checkout-draft'
+const readDraft = (): Partial<Form> => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Partial<Form> } catch { return {} } }
+const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ } }
+
 export default function Checkout() {
   const { t, loc, lang } = useLang()
   useSeo(t('Commande · JORDY Haircare', 'Checkout · JORDY Haircare'), t('Finalisez votre commande JORDY Haircare.', 'Complete your JORDY Haircare order.'))
@@ -41,8 +47,12 @@ export default function Checkout() {
   const [apiError, setApiError] = useState('')
   const schema = useMemo(() => makeSchema(t), [t])
   const { register, handleSubmit, watch, formState: { errors } } = useForm<Form>({
-    resolver: zodResolver(schema), defaultValues: { method: 'delivery', city: 'Douala', payment: 'cod' },
+    resolver: zodResolver(schema), defaultValues: { method: 'delivery', city: 'Douala', payment: 'cod', ...readDraft() },
   })
+  useEffect(() => {
+    const sub = watch((v) => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(v)) } catch { /* ignore */ } })
+    return () => sub.unsubscribe()
+  }, [watch])
   const method = watch('method'); const city = watch('city'); const payment = watch('payment')
   const PAY = lang === 'fr' ? PAY_FR : PAY_EN
   const fee = method === 'pickup' ? DELIVERY.pickup.fee : DELIVERY.zones.find((z) => z.city === city)?.fee ?? 0
@@ -78,7 +88,7 @@ export default function Checkout() {
         delivery: { method: v.method, city: v.city, quarter: v.quarter || undefined, address: v.address || undefined, notes: v.notes || undefined },
         payment: { method: v.payment }, discountCode: c.code ?? undefined,
       })
-      c.clear(); setPlaced(r)
+      c.clear(); clearDraft(); setPlaced(r)
     } catch (e) { setApiError((e as Error).message) } finally { setSending(false) }
   }
   const onSubmit = (v: Form) => {
@@ -104,7 +114,7 @@ export default function Checkout() {
         : <>
           <p className="mt-4 text-sm leading-6">{t('Le message de commande est prêt. Envoyez-le sur WhatsApp pour que nous le confirmions avec vous. Votre commande n’est enregistrée qu’une fois ce message envoyé.', 'Your order message is ready. Send it on WhatsApp so we can confirm it with you. Your order is only recorded once this message is sent.')}</p>
           <a href={link} target="_blank" rel="noreferrer" className="btn-gold mt-6">{t('Envoyer sur WhatsApp', 'Send on WhatsApp')}</a>
-          <button type="button" className="btn-outline ml-3 mt-6" onClick={() => { c.clear(); setLink(null) }}>{t('J’ai envoyé, vider le panier', 'Sent, clear my cart')}</button></>}
+          <button type="button" className="btn-outline ml-3 mt-6" onClick={() => { c.clear(); clearDraft(); setLink(null) }}>{t('J’ai envoyé, vider le panier', 'Sent, clear my cart')}</button></>}
       <p className="mt-6"><button type="button" className="text-sm underline" onClick={() => setLink(null)}>{t('Modifier ma commande', 'Edit my order')}</button></p>
     </div>
   )
@@ -139,7 +149,7 @@ export default function Checkout() {
             {payment !== 'cod' && <p className="text-xs leading-5 text-bark/80">{t('Les instructions de paiement Mobile Money vous seront envoyées par WhatsApp après confirmation de la commande. Ne communiquez jamais votre code PIN.', 'Mobile Money payment instructions will be sent to you on WhatsApp after your order is confirmed. Never share your PIN.')}</p>}
           </fieldset>
         </div>
-        <aside className="h-fit space-y-3 rounded-2xl bg-sand p-6">
+        <aside className="h-fit space-y-3 rounded-2xl bg-sand p-6 lg:sticky lg:top-24">
           <h2 className="text-2xl">{t('Récapitulatif', 'Summary')}</h2>
           <ul className="space-y-2 text-sm">{c.lines.map((l) => <li key={l.variantId} className="flex justify-between gap-3"><span>{l.qty} × {l.product.name} <span className="text-bark/70">({loc(l.variant.label)})</span></span><span>{fcfa(l.variant.price * l.qty)}</span></li>)}</ul>
           <p className="flex justify-between border-t border-bark/20 pt-3 text-sm"><span>{t('Sous-total', 'Subtotal')}</span><span>{fcfa(c.subtotal)}</span></p>

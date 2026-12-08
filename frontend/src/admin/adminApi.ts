@@ -2,7 +2,7 @@ import { API_URL } from '../lib/api'
 
 const KEY = 'jordy-admin-token'
 export const getToken = () => { try { return sessionStorage.getItem(KEY) } catch { return null } }
-export const setToken = (t: string | null) => { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY) } catch { /* ignore */ } }
+export const setToken = (t: string | null) => { try { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY) } catch { /* ignore */ } }
 const en = () => { try { return localStorage.getItem('jordy-lang') === 'en' } catch { return false } }
 
 export class AuthError extends Error {}
