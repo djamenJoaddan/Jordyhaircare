@@ -1,0 +1,15 @@
+
+> frontend@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.3.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2035 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.27 kB │ gzip:   0.58 kB
+dist/assets/index-BoeJOcRL.css   19.30 kB │ gzip:   4.70 kB
+dist/assets/Admin-D93lhZGl.js    19.94 kB │ gzip:   5.76 kB
+dist/assets/index-D0JtzPbK.js   441.75 kB │ gzip: 138.45 kB
+
+[32m✓ built in 1.96s[39m

@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-cream text-bark font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-serif text-forest; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-gold-dark; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+}
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-forest text-cream hover:bg-forest-700; }
+  .btn-gold { @apply btn bg-gold-dark text-white hover:bg-bark; }
+  .btn-outline { @apply btn border border-forest text-forest hover:bg-forest hover:text-cream; }
+  .arch { border-radius: 999px 999px 20px 20px; }
+  .field { @apply w-full rounded-xl border border-bark/25 bg-white px-4 py-3 text-sm placeholder:text-bark/50; }
+  .field-error { @apply mt-1 text-xs text-red-700; }
+  .label { @apply mb-1 block text-sm font-medium text-forest; }
+  .prose-j p { @apply mb-4 leading-7; }
+  .prose-j h2 { @apply mt-8 mb-2 text-2xl; }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  #print-area, #print-area * { visibility: visible; }
+  #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}
