@@ -4,9 +4,13 @@ import { computeTotals, makeOrderNumber } from './pricing'
 
 export class HttpError extends Error { constructor(public status: number, message: string, public messageEn?: string) { super(message) } }
 
+// Mobile camerounais : 9 chiffres commençant par 6, préfixe +237 facultatif.
+// Espaces, points et tirets ignorés, comme sur le site : « 6 12 34 56 78 » est accepté.
+export const isCameroonMobile = (v: string) => /^(\+?237)?6\d{8}$/.test(v.replace(/[\s.-]/g, ''))
+
 export const orderInput = z.object({
   items: z.array(z.object({ productId: z.string(), variantId: z.string(), qty: z.number().int().min(1).max(50) })).min(1).max(20),
-  customer: z.object({ fullName: z.string().trim().min(2).max(100), email: z.string().trim().email().optional().or(z.literal('')), phone: z.string().trim().regex(/^(\+?237)?\s?6[\d\s]{8,11}$/) }),
+  customer: z.object({ fullName: z.string().trim().min(2).max(100), email: z.string().trim().email().optional().or(z.literal('')), phone: z.string().trim().refine(isCameroonMobile) }),
   delivery: z.object({ method: z.enum(['delivery', 'pickup']), city: z.string().min(1).max(60), quarter: z.string().max(100).optional(), address: z.string().max(300).optional(), notes: z.string().max(300).optional() }),
   payment: z.object({ method: z.enum(['cod', 'mtn', 'orange']), reference: z.string().trim().max(60).optional() }),
   discountCode: z.string().trim().max(30).optional(),

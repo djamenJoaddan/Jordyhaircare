@@ -13,7 +13,8 @@ import { API_URL, api } from '../lib/api'
 const makeSchema = (t: (fr: string, en: string) => string) => z.object({
   fullName: z.string().trim().min(2, t('Indiquez votre nom complet.', 'Enter your full name.')),
   email: z.string().trim().email(t('Adresse e-mail invalide.', 'Invalid email address.')).or(z.literal('')),
-  phone: z.string().trim().regex(/^(\+?237)?\s?6[\d\s]{8,11}$/, t('Numéro camerounais invalide (ex. 6 12 34 56 78).', 'Invalid Cameroonian number (e.g. 6 12 34 56 78).')),
+  // Espaces, points et tirets ignorés : « 6 12 34 56 78 », « +237 612-345-678 »… sont acceptés.
+  phone: z.string().trim().refine((v) => /^(\+?237)?6\d{8}$/.test(v.replace(/[\s.-]/g, '')), t('Numéro camerounais invalide (ex. 6 12 34 56 78).', 'Invalid Cameroonian number (e.g. 6 12 34 56 78).')),
   method: z.enum(['delivery', 'pickup']),
   city: z.string().min(1),
   quarter: z.string().trim().optional(),
