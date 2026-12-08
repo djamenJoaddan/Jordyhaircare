@@ -232,6 +232,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return <CartCtx.Provider value={value}>{children}</CartCtx.Provider>
 }
 
+// oxlint-disable-next-line react/only-export-components
 export function useCart() {
   const context = useContext(CartCtx)
 

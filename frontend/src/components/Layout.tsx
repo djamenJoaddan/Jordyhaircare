@@ -6,12 +6,17 @@ import { useCart } from '../lib/cart'
 import { useLang } from '../lib/i18n'
 import CartDrawer from './CartDrawer'
 
+const YEAR = new Date().getFullYear()
+
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const { count, setDrawerOpen } = useCart()
   const { lang, setLang, t, loc } = useLang()
   const { pathname } = useLocation()
-  useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [pathname])
+  // Ferme le menu mobile à chaque changement de page (ajusté pendant le rendu, sans effet).
+  const [prevPath, setPrevPath] = useState(pathname)
+  if (pathname !== prevPath) { setPrevPath(pathname); setOpen(false) }
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const nav = [
     { to: '/boutique', label: t('Boutique', 'Shop') },
     { to: '/a-propos', label: t('Notre histoire', 'Our story') },
@@ -80,7 +85,7 @@ export default function Layout() {
           </div>
         </div>
         <div className="border-t border-cream/15 py-5 text-center text-xs">
-          © {new Date().getFullYear()} JORDY Haircare ·{' '}
+          © {YEAR} JORDY Haircare ·{' '}
           <Link to="/confidentialite" className="hover:underline">{t('Confidentialité', 'Privacy')}</Link> ·{' '}
           <Link to="/conditions" className="hover:underline">{t('Conditions générales', 'Terms')}</Link> ·{' '}
           <Link to="/retours" className="hover:underline">{t('Retours', 'Returns')}</Link>
