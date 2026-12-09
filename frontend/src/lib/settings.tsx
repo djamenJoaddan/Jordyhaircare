@@ -60,7 +60,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [tick])
   const value = useMemo<Ctx>(() => ({
     settings, zones, loaded, reload: () => setTick((n) => n + 1),
-    whatsappLink: (text) => (settings.contact.whatsapp ? `https://wa.me/${settings.contact.whatsapp}?text=${encodeURIComponent(text)}` : ''),
+    // wa.me n'accepte que des chiffres : « +237 6 58… » saisi dans l'admin devient « 2376 58… ».
+    whatsappLink: (text) => {
+      const n = settings.contact.whatsapp.replace(/\D/g, '')
+      return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : ''
+    },
   }), [settings, zones, loaded])
   return <SettingsCtx.Provider value={value}>{children}</SettingsCtx.Provider>
 }

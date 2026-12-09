@@ -37,13 +37,23 @@ const DRAFT_KEY = 'jordy-checkout-draft'
 const readDraft = (): Partial<Form> => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Partial<Form> } catch { return {} } }
 const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ } }
 
+// Dernière commande passée dans cet onglet : la page de remerciement reste affichée si la cliente
+// revient de WhatsApp avec le bouton « retour ». « opened » évite de rouvrir WhatsApp une seconde fois.
+type Placed = { number: string; total: number; paymentMethod: string; wa?: string; opened?: boolean }
+const LAST_KEY = 'jordy-last-order'
+const readLast = (): Placed | null => { try { return JSON.parse(sessionStorage.getItem(LAST_KEY) ?? 'null') as Placed | null } catch { return null } }
+const saveLast = (p: Placed | null) => { try { if (p) sessionStorage.setItem(LAST_KEY, JSON.stringify(p)); else sessionStorage.removeItem(LAST_KEY) } catch { /* ignore */ } }
+const WA_DELAY_MS = 2500
+
 export default function Checkout() {
   const { t, loc, lang } = useLang()
   useSeo(t('Commande · JORDY Haircare', 'Checkout · JORDY Haircare'), t('Finalisez votre commande JORDY Haircare.', 'Complete your JORDY Haircare order.'))
   const c = useCart()
   const { settings, zones, whatsappLink } = useSettings()
   const [link, setLink] = useState<string | null>(null)
-  const [placed, setPlaced] = useState<{ number: string; total: number; paymentMethod: string } | null>(null)
+  // Panier non vide = nouvelle commande en cours : on n'affiche pas l'ancienne confirmation.
+  const [placed, setPlacedState] = useState<Placed | null>(() => (c.lines.length ? null : readLast()))
+  const setPlaced = (p: Placed | null) => { saveLast(p); setPlacedState(p) }
   const [sending, setSending] = useState(false)
   const [apiError, setApiError] = useState('')
   const schema = useMemo(() => makeSchema(t), [t])
@@ -68,19 +78,48 @@ export default function Checkout() {
   const momo = payment === 'mtn' || payment === 'orange' ? settings.payments[payment] : null
   const total = c.subtotal - c.discount + fee
 
+  // Après l'enregistrement, WhatsApp s'ouvre tout seul avec le récapitulatif : la boutique est
+  // prévenue sans avoir à surveiller l'admin. Une seule fois par commande.
+  useEffect(() => {
+    if (!placed?.wa || placed.opened) return
+    const id = setTimeout(() => { setPlaced({ ...placed, opened: true }); window.location.href = placed.wa! }, WA_DELAY_MS)
+    return () => clearTimeout(id)
+  }, [placed]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Message destiné à la boutique : toujours en français.
+  const orderMessage = (v: Form, number?: string, finalTotal = total) => [
+    number ? `Bonjour JORDY Haircare, je viens de passer la commande n° ${number} :` : 'Bonjour JORDY Haircare, je souhaite commander :',
+    c.lines.map((l) => `• ${l.qty} × ${l.product.name} (${l.variant.label.fr}) : ${fcfa(l.variant.price * l.qty)}`).join('\n'),
+    c.discount ? `Code ${c.code} : −${fcfa(c.discount)}` : '',
+    `Livraison : ${v.method === 'pickup' ? 'retrait' : fcfa(fee)}`, `TOTAL : ${fcfa(finalTotal)}`, '',
+    `Nom : ${v.fullName}`, `Téléphone : ${v.phone}`, v.email ? `E-mail : ${v.email}` : '',
+    v.method === 'delivery' ? `Adresse : ${v.city}, ${v.quarter}, ${v.address}` : `Retrait (${v.city})`,
+    `Paiement : ${PAY_FR[v.payment]}`, v.notes ? `Notes : ${v.notes}` : '',
+  ].filter(Boolean).join('\n')
+
   if (placed) return (
     <div className="container-x max-w-xl py-20 text-center">
       <h1 className="text-4xl">{t('Merci, votre commande est enregistrée', 'Thank you, your order is placed')}</h1>
       <p className="mt-6 text-sm">{t('Numéro de commande', 'Order number')}</p>
       <p className="font-serif text-4xl text-forest">{placed.number}</p>
       <p className="mt-2">Total : <strong>{fcfa(placed.total)}</strong></p>
+      {placed.wa && (
+        <div className="mx-auto mt-6 max-w-md rounded-2xl bg-sand p-5">
+          <p className="text-sm leading-6">
+            {placed.opened
+              ? t('Si le message n’est pas encore parti, envoyez-nous le récapitulatif sur WhatsApp pour que nous confirmions votre commande rapidement.', 'If the message has not been sent yet, send us the summary on WhatsApp so we can confirm your order quickly.')
+              : t('Ouverture de WhatsApp… Envoyez-nous le message préparé pour que nous confirmions votre commande rapidement.', 'Opening WhatsApp… Send us the prepared message so we can confirm your order quickly.')}
+          </p>
+          <a href={placed.wa} onClick={() => setPlaced({ ...placed, opened: true })} className="btn-gold mt-4">{t('Envoyer sur WhatsApp', 'Send on WhatsApp')}</a>
+        </div>
+      )}
       <p className="mx-auto mt-6 max-w-md text-sm leading-6">
         {placed.paymentMethod === 'cod'
           ? t('Vous paierez à la réception. Nous vous contacterons pour confirmer la livraison.', 'You will pay on receipt. We will contact you to confirm the delivery.')
           : t('Nous vous contacterons pour vous indiquer comment régler par Mobile Money. Ne communiquez jamais votre code PIN. Votre commande reste en attente tant que le paiement n’est pas vérifié.', 'We will contact you with Mobile Money payment instructions. Never share your PIN. Your order stays pending until payment is verified.')}
       </p>
       <p className="mt-2 text-xs">{t('Conservez ce numéro pour suivre votre commande.', 'Keep this number to track your order.')}</p>
-      <Link to="/boutique" className="btn-primary mt-8">{t('Continuer mes achats', 'Continue shopping')}</Link>
+      <Link to="/boutique" onClick={() => saveLast(null)} className="btn-primary mt-8">{t('Continuer mes achats', 'Continue shopping')}</Link>
     </div>
   )
 
@@ -98,22 +137,14 @@ export default function Checkout() {
         delivery: { method: v.method, city: v.city, quarter: v.quarter || undefined, address: v.address || undefined, notes: v.notes || undefined },
         payment: { method: v.payment }, discountCode: c.code ?? undefined,
       })
-      c.clear(); clearDraft(); setPlaced(r)
+      // Le message est construit avant de vider le panier ; total et numéro viennent du serveur.
+      const wa = whatsappLink(orderMessage(v, r.number, r.total)) || undefined
+      c.clear(); clearDraft(); setPlaced({ ...r, wa })
     } catch (e) { setApiError((e as Error).message) } finally { setSending(false) }
   }
   const onSubmit = (v: Form) => {
     if (API_URL) return void submitApi(v)
-    // Message destiné à la boutique : toujours en français.
-    const items = c.lines.map((l) => `• ${l.qty} × ${l.product.name} (${l.variant.label.fr}) : ${fcfa(l.variant.price * l.qty)}`).join('\n')
-    const text = [
-      'Bonjour JORDY Haircare, je souhaite commander :', items,
-      c.discount ? `Code ${c.code} : −${fcfa(c.discount)}` : '',
-      `Livraison : ${v.method === 'pickup' ? 'retrait' : fcfa(fee)}`, `TOTAL : ${fcfa(total)}`, '',
-      `Nom : ${v.fullName}`, `Téléphone : ${v.phone}`, v.email ? `E-mail : ${v.email}` : '',
-      v.method === 'delivery' ? `Adresse : ${v.city}, ${v.quarter}, ${v.address}` : `Retrait (${v.city})`,
-      `Paiement : ${PAY_FR[v.payment]}`, v.notes ? `Notes : ${v.notes}` : '',
-    ].filter(Boolean).join('\n')
-    setLink(whatsappLink(text) || 'missing')
+    setLink(whatsappLink(orderMessage(v)) || 'missing')
   }
 
   if (link) return (
