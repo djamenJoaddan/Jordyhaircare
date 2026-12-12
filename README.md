@@ -1,84 +1,87 @@
-# JORDY Haircare — boutique en ligne
+# JORDY Haircare — Boutique en ligne
 
-Dossiers : `frontend/` (React + Vite + Tailwind) et `backend/` (Express + TypeScript + MongoDB).
+Boutique en ligne bilingue (FR/EN) et interface d'administration pour la marque de soins capillaires naturels **JORDY Haircare**, structurée en deux dossiers : `frontend/` (**React + Vite + Tailwind CSS**) et `backend/` (**Express + TypeScript + MongoDB**).
+
+## Table des matières
+- [État d'avancement](#état-davancement)
+- [Administration (`/admin`)](#administration-admin)
+- [Fonctionnement sans serveur](#fonctionnement-sans-serveur)
+- [Limites connues & éléments provisoires](#limites-connues--éléments-provisoires)
+- [Lancer le projet en local](#lancer-le-projet-en-local)
+- [Test de bout en bout](#test-de-bout-en-bout)
+- [API](#api)
+- [Règles métier](#règles-métier)
+- [Déploiement](#déploiement)
+
+---
 
 ## État d'avancement
 
-**Phase 1 (frontend), testée** : accueil, boutique, 3 fiches produit, panier, checkout, pages de contenu et légales, mobile.
+### Phase 1 — Frontend (testé)
+- **Pages & parcours :** accueil, boutique, 3 fiches produit, panier, checkout, pages de contenu et pages légales, adaptation mobile.
+- **Bilingue FR/EN :** bouton de bascule dans l'en-tête, choix mémorisé (sinon détection de la langue du navigateur, avec le français par défaut), traduction des textes du site, fiches produit et messages d'erreur serveur via l'en-tête `X-Lang`.
+  - *Limite SEO :* les URLs ne changent pas selon la langue (une seule URL par page), le référencement Google distinct FR/EN n'est donc pas géré.
+  - *WhatsApp :* le message de commande envoyé à la boutique reste en français.
+- **Catalogue (version actuelle) :**
+  - **Hair Oil :** 60 ml à **2 500 FCFA** et 100 ml à **4 000 FCFA**
+  - **Hair Tea :** **3 500 FCFA** *(champ `quantity: 3`, non affiché, à confirmer)*
+  - **Hair Cream :** **3 000 FCFA**
+  - **Stocks provisoires :** 20 unités par format.
 
-**Bilingue FR/EN (testé)** : bouton FR/EN dans l'en-tête, choix mémorisé (sinon langue du navigateur, français par défaut), textes du site,
-fiches produit, erreurs du serveur (en-tête `X-Lang`). Les liens du site ne changent pas selon la langue (une seule URL par page) :
-le référencement Google distinct FR/EN n'est donc pas géré. Le message de commande WhatsApp envoyé à la boutique reste en français.
+### Phase 2 — Backend & Administration
+- **Tests automatisés (`npm test` dans `backend/`) :** calcul des totaux, validation des commandes et des numéros de téléphone, réglages, images, annulation automatique, alerte de commande, protection des routes admin, en-têtes de sécurité.
+- **Tests d'intégration (MongoDB local) :** passage de commande, réservation et restitution du stock, codes promo (limite d'utilisations, expiration), réglages, CRUD produits, gestion des photos, annulation automatique.
+- **MongoDB Atlas (production) :** non encore testé de bout en bout — exécuter le scénario de test avant la mise en ligne.
 
-**Catalogue (votre version)** : Hair Oil 60 ml 2 500 FCFA et 100 ml 4 000 FCFA ; Hair Tea 3 500 FCFA (champ `quantity: 3`, non affiché, à confirmer) ;
-Hair Cream 3 000 FCFA. Stocks provisoires : 20 par format.
+---
 
-**Phase 2 (backend)**
-- Tests automatiques (`npm test` dans `backend/`) : totaux, validation des commandes et du téléphone, réglages, photos,
-  annulation automatique, alerte de commande, protection des routes admin, en-têtes de sécurité.
-- Testé de bout en bout contre une vraie base MongoDB locale : commande, réservation et restitution du stock, codes promo
-  (limite d'utilisations, expiration), réglages, création/modification/suppression de produit, photos, annulation automatique.
-- **Pas encore testé avec MongoDB Atlas** (la base de production) : faites le test de bout en bout ci-dessous avant la mise en ligne.
+## Administration (`/admin`)
 
-**Administration (`/admin`)** : tout se règle sans toucher au code.
-- Commandes : recherche, filtre, statut de commande et de paiement, impression ; pastille du nombre de commandes en attente.
-- Produits : création, modification de tous les textes (FR/EN), formats, prix, stock, prix promo, catégorie, publication,
-  mise en avant, photos (réduites dans le navigateur puis stockées dans MongoDB), suppression.
-- Réglages : nom, slogan, bandeau, WhatsApp, e-mail, Instagram, Facebook, TikTok ; villes livrées et frais ; retrait (adresse, horaires) ;
-  moyens de paiement actifs et numéros Mobile Money ; codes promo ; textes de l'accueil, « Notre histoire », FAQ ; 4 pages légales ;
-  e-mail d'alerte de nouvelle commande ; délai d'annulation automatique des commandes en attente (48 h par défaut, stock restitué).
-- La session est gardée dans l'onglet (`sessionStorage`) et expire après 8 h.
+La gestion quotidienne se fait directement depuis l'interface `/admin` sans modifier le code :
 
-**Alerte e-mail de nouvelle commande** : renseignez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (et `SMTP_FROM`) dans `backend/.env`,
-puis l'adresse destinataire dans Réglages > Commandes et alertes. Sans ces réglages, aucune alerte n'est envoyée (la commande est enregistrée).
+- **Commandes :** recherche, filtrage, mise à jour des statuts de commande et de paiement, impression, badge indiquant le nombre de commandes en attente.
+- **Produits :** création, édition de tous les textes (FR/EN), formats, prix, stock, prix promo, catégorie, statut publié/mis en avant, suppression, et upload de photos (compressées côté navigateur puis stockées dans MongoDB).
+- **Réglages généraux :** nom, slogan, bandeau, WhatsApp, e-mail, liens sociaux (Instagram, Facebook, TikTok), villes de livraison et tarifs, retrait sur place (adresse, horaires), moyens de paiement actifs et numéros Mobile Money, codes promo, textes d'accueil / *Notre histoire* / FAQ, 4 pages légales, e-mail d'alerte nouvelle commande, et délai d'annulation automatique des commandes en attente (48 h par défaut, avec restitution du stock).
+- **Session & alertes e-mail :**
+  - Session conservée dans `sessionStorage` (par onglet) avec expiration après **8 h**.
+  - **Alertes e-mail :** configurer `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (et `SMTP_FROM`) dans `backend/.env`, puis renseigner l'adresse destinataire dans **Réglages > Commandes et alertes**. Sans cette configuration, la commande est enregistrée mais aucun e-mail n'est envoyé.
 
-**Sans serveur (`VITE_API_URL` vide)** : le site fonctionne en mode WhatsApp avec les valeurs de `frontend/src/data/site.ts`
-et `frontend/src/data/products.ts` ; l'admin n'est alors pas disponible.
+---
 
-**Pas encore fait** : paiement en ligne automatisé (CinetPay/Flutterwave), comptes clients, avis clients, sauvegardes automatiques de la base.
-Le sitemap est généré au build à partir de `frontend/src/data/products.ts` : un produit créé dans l'admin n'y figure pas.
+## Fonctionnement sans serveur
 
-**Provisoire** : stocks (20 par produit), frais de livraison, code `BIENVENUE10`, textes produits et légaux (à remplir dans l'admin).
+Si `VITE_API_URL` est laissé vide, le frontend fonctionne en **mode WhatsApp** à partir des données statiques (`frontend/src/data/site.ts` et `frontend/src/data/products.ts`). L'espace `/admin` n'est pas disponible dans ce mode.
 
-## Lancer en local
-1. Base de données : créez un cluster gratuit sur MongoDB Atlas (ou installez MongoDB), récupérez l'URI de connexion.
-2. Backend :
-```
+---
+
+## Limites connues & éléments provisoires
+
+- **Non encore implémenté :** paiement en ligne automatisé (CinetPay / Flutterwave), comptes clients, avis clients, sauvegardes automatisées de la base de données.
+- **Sitemap :** généré au build à partir de `frontend/src/data/products.ts` — les produits ajoutés uniquement via `/admin` n'y apparaissent pas automatiquement.
+- **Données provisoires :** stocks (20 par produit), frais de livraison, code promo `BIENVENUE10`, ainsi que certains textes produits et pages légales à compléter dans l'admin.
+
+---
+
+## Lancer le projet en local
+
+### 1. Base de données
+Créez un cluster gratuit sur **MongoDB Atlas** (ou installez MongoDB en local) et récupérez votre URI de connexion.
+
+### 2. Backend
+```bash
 cd backend
+### screenshot
+<img width="1913" height="975" alt="Home pmg" src="https://github.com/user-attachments/assets/dab387fa-df83-44cb-8d50-7aa5e6e533e0" />
+<img width="1920" height="1029" alt="checkout" src="https://github.com/user-attachments/assets/361e1653-c68f-4adc-b867-d42fc685e30f" />
+<img width="1917" height="1018" alt="orderpage" src="https://github.com/user-attachments/assets/e4e0d878-3826-42e4-8b2c-3d02008f64e7" />
+<img width="1920" height="1031" alt="Adminpage" src="https://github.com/user-attachments/assets/f6032c12-3a60-4297-89fb-7c7b51657674" />
+<img width="1911" height="984" alt="shop" src="https://github.com/user-attachments/assets/f366dd62-243a-4ed9-9b1f-6af64f12ad41" />
+
+
+
+
+
+
+
 npm install
-copy .env.example .env      (Mac/Linux : cp)
-```
-Éditez `.env` : `MONGODB_URI`, `MONGODB_DB_NAME` (nom de la base, facultatif : sinon celui de l'URI), `JWT_SECRET` (32+ caractères aléatoires ;
-le serveur refuse de démarrer en production avec la valeur d'exemple), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ caractères, trois types parmi
-minuscules, majuscules, chiffres, symboles, sans mot courant : le seed refuse un mot de passe faible).
-Changer le mot de passe d'un compte admin existant : modifiez `ADMIN_PASSWORD`, puis `npm run seed -- --reset-admin-password`.
-Si la connexion à Atlas échoue avec `querySrv ECONNREFUSED`, ajoutez `DNS_SERVERS=1.1.1.1,8.8.8.8`.
-```
-npm run seed       # produits, zones de livraison, code promo, compte admin
-npm run seed -- --reset-products   # seulement si une ancienne version du catalogue est déjà en base
-npm run dev        # API sur http://localhost:4000
-npm test
-```
-3. Frontend : dans `frontend/.env.local`, ajoutez `VITE_API_URL=http://localhost:4000`, puis `npm run dev`.
-
-## Test de bout en bout (à faire une fois)
-1. Passez une commande sur le site : vous obtenez un numéro `JH-…`.
-2. Ouvrez `/admin` et connectez-vous avec ADMIN_EMAIL / ADMIN_PASSWORD, ou par l'API : `POST /api/admin/auth/login` avec `{ "email", "password" }` → `token`.
-3. `GET /api/admin/orders` avec l'en-tête `Authorization: Bearer <token>` : la commande apparaît, et le stock du produit a baissé.
-4. `PATCH /api/admin/orders/<numéro>` avec `{ "status": "cancelled" }` : le stock est restitué.
-
-## API
-Publique : `GET /api/products`, `/api/products/:slug`, `/api/delivery-zones`, `/api/settings`, `/api/discounts/:code`, `/api/images/:id`
-· `POST /api/orders` · `GET /api/orders/track?number=&phone=` · `POST /api/contact` · `POST /api/newsletter`.
-Admin (jeton requis) : `POST /api/admin/auth/login` · `GET /api/admin/stats|orders|products|messages|subscribers|discounts|delivery-zones|settings`
-· `PATCH /api/admin/orders/:numéro` · `POST /api/admin/products` · `PATCH|DELETE /api/admin/products/:id` · `POST /api/admin/products/:id/images`
-· `PUT /api/admin/settings|delivery-zones|discounts` · `DELETE /api/admin/delivery-zones/:ville|discounts/:code`.
-
-Règles : les prix sont toujours recalculés côté serveur ; le stock est décrémenté de façon atomique et restitué en cas d'annulation ;
-le chiffre d'affaires ne compte que les commandes au paiement `paid` et non annulées (à marquer à la main pour l'instant).
-
-## Déploiement
-- Frontend sur Vercel : racine `frontend`, variables `VITE_*` (dont `VITE_API_URL` = URL publique du backend).
-- Backend sur un hébergeur Node (Render, Railway…) : build `npm run build`, démarrage `npm start`,
-  variables de `.env.example`, avec `CORS_ORIGINS` = URL de votre site Vercel.
-- Base : MongoDB Atlas (autorisez l'IP de l'hébergeur).
+cp .env.example .env   # Windows : copy .env.example .env
